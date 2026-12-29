@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EXP-02 — Arquitectura del Paso y Escalera de Scale-Up</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted-foreground);
+    margin: 0 0 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .section-gap { margin-top: 22px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    background: var(--card);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 8px);
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { color: var(--foreground); border-color: var(--ring); }
+  .tab-btn.active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+  .view-panel { display: none; }
+  .view-panel.active { display: block; }
+
+  /* Pipeline Diagram */
+  .pipe-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .pipe-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+  }
+  .pipe-split {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 580px) {
+    .pipe-split { grid-template-columns: 1fr; }
+  }
+  .pipe-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .pipe-title {
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--foreground);
+  }
+  .pill {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    white-space: nowrap;
+  }
+  .pill-c1 { border-color: var(--chart-1); color: var(--chart-1); background: transparent; }
+  .pill-c2 { border-color: var(--chart-2); color: var(--chart-2); background: transparent; }
+  .pill-c3 { border-color: var(--chart-3); color: var(--chart-3); background: transparent; }
+  .pill-c4 { border-color: var(--chart-4); color: var(--chart-4); background: transparent; }
+  .pill-ok { border-color: var(--success); color: var(--success); background: transparent; }
+  .pill-warn { border-color: var(--warning); color: var(--warning); background: transparent; }
+
+  .step-chain {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .step-node {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--chart-1);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    padding: 7px 10px;
+  }
+  .step-node.c2 { border-left-color: var(--chart-2); }
+  .step-node.c3 { border-left-color: var(--chart-3); }
+  .step-node.c4 { border-left-color: var(--chart-4); }
+  .step-node.ok { border-left-color: var(--success); }
+  .step-node.warn { border-left-color: var(--warning); }
+  .step-node-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .step-node-name { font-weight: 600; font-size: 12px; color: var(--foreground); }
+  .step-node-tag { font-family: var(--font-mono, monospace); font-size: 10px; color: var(--muted-foreground); }
+  .step-node-desc { font-size: 11.5px; color: var(--muted-foreground); margin-top: 2px; }
+  .arrow-down {
+    text-align: center;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    line-height: 1;
+    user-select: none;
+  }
+
+  /* Ladder Cards */
+  .ladder {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .level-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+    position: relative;
+  }
+  .level-card.highlight {
+    border-color: var(--chart-2);
+  }
+  .level-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .level-id {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .lvl-num {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--secondary);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+  }
+  .lvl-num.n1 { border-color: var(--chart-1); color: var(--chart-1); }
+  .lvl-num.n2 { border-color: var(--chart-2); color: var(--chart-2); }
+  .lvl-num.n3 { border-color: var(--chart-3); color: var(--chart-3); }
+  .lvl-num.n4 { border-color: var(--chart-4); color: var(--chart-4); }
+  .lvl-num.n5 { border-color: var(--success); color: var(--success); }
+
+  .level-title { font-weight: 700; font-size: 13.5px; color: var(--foreground); }
+  .target-bpb {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--success);
+  }
+  .diff-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .badge {
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--secondary);
+    color: var(--muted-foreground);
+  }
+  .badge.add {
+    border-color: var(--success);
+    color: var(--success);
+    background: transparent;
+  }
+  .badge.mod {
+    border-color: var(--warning);
+    color: var(--warning);
+    background: transparent;
+  }
+  .badge.inno {
+    border-color: var(--chart-3);
+    color: var(--chart-3);
+    background: transparent;
+  }
+  .level-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    font-size: 11.8px;
+    color: var(--muted-foreground);
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+  @media (max-width: 580px) {
+    .level-meta { grid-template-columns: 1fr; gap: 6px; }
+  }
+  .level-meta strong { color: var(--foreground); font-weight: 600; }
+
+  /* Reference bar */
+  .ref-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 520px) {
+    .ref-grid { grid-template-columns: 1fr; }
+  }
+  .ref-box {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius, 8px) - 2px);
+    padding: 8px 10px;
+  }
+  .ref-name { font-size: 11px; color: var(--muted-foreground); font-weight: 600; }
+  .ref-val { font-family: var(--font-mono, monospace); font-size: 16px; font-weight: 700; color: var(--foreground); margin-top: 2px; }
+  .ref-sub { font-family: var(--font-mono, monospace); font-size: 10.5px; color: var(--muted-foreground); }
+
+  /* Matrix Reg Table */
+  .reg-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.8px;
+  }
+  .reg-table th, .reg-table td {
+    text-align: left;
+    padding: 8px 9px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .reg-table th {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    font-weight: 700;
+  }
+  .reg-table tr:last-child td { border-bottom: none; }
+  .mono { font-family: var(--font-mono, monospace); font-size: 11px; }
+</style>
+</head>
+<body>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn active" onclick="showTab('escalera', this)">1. Escalera N0 → N5</button>
+    <button class="tab-btn" onclick="showTab('paso', this)">2. Anatomía de 1 Paso</button>
+    <button class="tab-btn" onclick="showTab('reg', this)">3. Regularización Matricial</button>
+  </div>
+
+  <!-- TAB 1: ESCALERA -->
+  <div id="tab-escalera" class="view-panel active">
+    <div class="section-label">Escalera controlada sobre baseline/model.py (97,6 M · 500 M tokens · 3.906 pasos · Semilla 101)</div>
+    <div class="ladder">
+
+      <!-- Nivel 0 -->
+      <div class="level-card">
+        <div class="level-top">
+          <div class="level-id">
+            <span class="lvl-num">NIVEL 0</span>
+            <span class="level-title">Referencias congeladas (0 GPU-h extra)</span>
+          </div>
+          <span class="pill">Baseline fijo GPT-NeoX</span>
+        </div>
+        <div class="ref-grid">
+          <div class="ref-box">
+            <div class="ref-name">AdamW oficial</div>
+            <div class="ref-val">1.1688</div>
+            <div class="ref-sub">Cosine floor=0.1 · wd=0.1</div>
+          </div>
+          <div class="ref-box">
+            <div class="ref-name">Muon (compañero)</div>
+            <div class="ref-val">1.1389</div>
+            <div class="ref-sub">-0.0299 BPB (-2.56%)</div>
+          </div>
+          <div class="ref-box">
+            <div class="ref-name">NorMuon (compañero)</div>
+            <div class="ref-val">1.1317</div>
+            <div class="ref-sub">-0.0371 BPB (-3.17%)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nivel 1 -->
+      <div class="level-card">
+        <div class="level-top">
+          <div class="level-id">
+            <span class="lvl-num n1">NIVEL 1</span>
+            <span class="level-title">normuon_base — Reproducción limpia 1:1</span>
+          </div>
+          <span class="target-bpb">Meta: ~1.131–1.132</span>
+        </div>
+        <div class="diff-row">
+          <span class="badge">= model.py intacto</span>
+          <span class="badge">= Cosine floor=0.1</span>
+          <span class="badge add">+ NorMuon (NS-5 + norm eje largo)</span>
+          <span class="badge add">+ AdamW en emb + 1D</span>
+          <span class="badge mod">~ base_lr por grupo</span>
+        </div>
+        <div class="level-meta">
+          <div><strong>Qué aislamos:</strong> Verifica que nuestro bucle reproduce el <code>1.1317</code> de tu compañero antes de innovar.</div>
+          <div><strong>Qué aprendes:</strong> Partición 87% matrices 2D vs 13% emb/1D, Newton-Schulz en BF16 y preservación de norma por neurona.</div>
+        </div>
+      </div>
+
+      <!-- Nivel 2 -->
+      <div class="level-card highlight">
+        <div class="level-top">
+          <div class="level-id">
+            <span class="lvl-num n2">NIVEL 2</span>
+            <span class="level-title">normuon_plus — Geometría exacta + Regularización Tier 1</span>
+          </div>
+          <span class="target-bpb">Meta: &lt; 1.127</span>
+        </div>
+        <div class="diff-row">
+          <span class="badge">= Cosine floor=0.1</span>
+          <span class="badge add">+ Polar Express T=5/6 (Remez)</span>
+          <span class="badge add">+ Split QKV (3×768×768)</span>
+          <span class="badge inno">⚡ Cautious WD (u·w ≥ 0)</span>
+          <span class="badge mod">~ wd_emb=0 + β1 0.85→0.95</span>
+          <span class="badge mod">~ Clip grad desacoplado</span>
+        </div>
+        <div class="level-meta">
+          <div><strong>Qué cambia:</strong> Error polar baja de <code>53%</code> (NS5) a <code>15%</code> (T=5) o <code>0.5%</code> (T=6); elimina sobre-escala <code>√3</code> en QKV y freno de WD en embeddings.</div>
+          <div><strong>Coste extra:</strong> ~0% en VRAM y &lt;1% en tiempo/paso. Todas las piezas son drop-in y compatibles con <code>GPTNeoX</code>.</div>
+        </div>
+      </div>
+
+      <!-- Nivel 3 -->
+      <div class="level-card">
+        <div class="level-top">
+          <div class="level-id">
+            <span class="lvl-num n3">NIVEL 3</span>
+            <span class="level-title">innovacion_matriz — Varianza y estabilidad sin QK-Norm</span>
+          </div>
+          <span class="target-bpb">Meta: &lt; 1.124</span>
+        </div>
+        <div class="diff-row">
+          <span class="badge">= Base Nivel 2</span>
+          <span class="badge inno">⚡ 3A: MARS-NorMuon (approx)</span>
+          <span class="badge inno">⚡ Z-loss (1e-4) + QK-Clip hook</span>
+          <span class="badge inno">⚡ 3B (opcional): AdaMuon / U-NorMuon</span>
+        </div>
+        <div class="level-meta">
+          <div><strong>Innovación 3A (alta evidencia):</strong> MARS limpia ruido de gradiente <em>antes</em> de Polar Express; Z-loss + QK-Clip permiten subir LR sin QK-Norm.</div>
+          <div><strong>Innovación 3B (ablación):</strong> Atacar <em>neuron death</em> en <code>up.weight</code> (3072×768) con U-NorMuon o segundo momento elemento a elemento (AdaMuon).</div>
+        </div>
+      </div>
+
+      <!-- Nivel 4 -->
+      <div class="level-card">
+        <div class="level-top">
+          <div class="level-id">
+            <span class="lvl-num n4">NIVEL 4</span>
+            <span class="level-title">contraste_2o_orden — Curvatura Kronecker (SOAP / PSGD)</span>
+          </div>
+          <span class="target-bpb">Meta: contraste 1:1</span>
+        </div>
+        <div class="diff-row">
+          <span class="badge">= Mismo calendario</span>
+          <span class="badge add">+ One-Sided SOAP (1.06 GB estados)</span>
+          <span class="badge add">+ o PSGD-Kron Lie (584 MB estados)</span>
+        </div>
+        <div class="level-meta">
+          <div><strong>Por qué probarlo:</strong> En 5,1 TPP (sub-Chinchilla) la literatura prevé ventaja de NorMuon, pero SOAP/PSGD brillan al escalar a Golfo (2B).</div>
+          <div><strong>Qué aprendes:</strong> Ortogonalización espectral (NorMuon) vs curvatura de 2.º orden (eigenbase SOAP / grupo de Lie PSGD) en BPB y <code>tok/s</code>.</div>
+        </div>
+      </div>
+
+      <!-- Nivel 5 -->
+      <div class="level-card">
+        <div class="level-top">
+          <div class="level-id">
+            <span class="lvl-num n5">NIVEL 5</span>
+            <span class="level-title">ganador_wsd_d2z — Calendario a 0 + Promediado (0 FLOPs extra)</span>
+          </div>
+          <span class="target-bpb">Meta: &lt; 1.118</span>
+        </div>
+        <div class="diff-row">
+          <span class="badge">= Ganador N2–N4</span>
+          <span class="badge mod">~ floor 0.1 → 0.0 (Straight-to-Zero)</span>
+          <span class="badge add">+ WSD 1-sqrt / lineal (20–30% decay)</span>
+          <span class="badge add">+ LAWA estrecho (meseta / cola)</span>
+          <span class="badge">Opcional: 3 semillas (101/102/103)</span>
+        </div>
+        <div class="level-meta">
+          <div><strong>Efecto esperado:</strong> Eliminar el suelo del 10% asienta los pesos en el mínimo y deja el checkpoint pre-decay listo para continuar a <strong>Golfo (2B)</strong>.</div>
+          <div><strong>Ojo metodológico:</strong> En WSD, <code>ck_050</code> y <code>ck_075</code> se evalúan en meseta (usar LAWA ahí); la caída grande ocurre al final en <code>ck_100</code>.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- TAB 2: ANATOMIA DE 1 PASO -->
+  <div id="tab-paso" class="view-panel">
+    <div class="section-label">Flujo exacto de 1 paso de entrenamiento (baseline/model.py 100% congelado)</div>
+    <div class="pipe-grid">
+      <div class="pipe-card">
+        <div class="pipe-head">
+          <span class="pipe-title">1. Forward + Pérdida + Monitorización sin modificar model.py</span>
+          <span class="pill pill-c3">BF16 · Batch 128×1000</span>
+        </div>
+        <div class="step-chain">
+          <div class="step-node c3">
+            <div class="step-node-top">
+              <span class="step-node-name">Forward GPT-NeoX (12L × 768d) + Hook ligero en qkv</span>
+              <span class="step-node-tag">Tier 2 · QK-Clip</span>
+            </div>
+            <div class="step-node-desc">Compuerta rápida Cauchy-Schwarz (invariante a RoPE) vigila si <code>max_attn_logit &gt; τ</code> sin ralentizar el forward.</div>
+          </div>
+          <div class="step-node c3">
+            <div class="step-node-top">
+              <span class="step-node-name">Cross-Entropy + Z-loss opcional (c_z · mean(log² Z))</span>
+              <span class="step-node-tag">Tier 2 · &lt;1% coste</span>
+            </div>
+            <div class="step-node-desc">Estabiliza los logits cuando bajamos <code>wd_emb = 0</code> y subimos el LR del tronco.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arrow-down">▼ Backward + Gradiente acumulado por microbatch ▼</div>
+
+      <div class="pipe-split">
+        <!-- Grupo A: 2D matrices -->
+        <div class="pipe-card">
+          <div class="pipe-head">
+            <span class="pipe-title">Grupo A · 48 Matrices 2D Ocultas</span>
+            <span class="pill pill-c1">87,0 % params (84,9 M)</span>
+          </div>
+          <div class="step-chain">
+            <div class="step-node">
+              <div class="step-node-top">
+                <span class="step-node-name">A1. Clipping desacoplado + MARS opcional</span>
+                <span class="step-node-tag">Nivel 2–3</span>
+              </div>
+              <div class="step-node-desc">No mezcla normas con <code>emb</code>. MARS corrige ruido: <code>C_t = g_t + γ·(β₁/(1-β₁))·(g_t - g_{t-1})</code>.</div>
+            </div>
+            <div class="step-node c2">
+              <div class="step-node-top">
+                <span class="step-node-name">A2. Momento Nesterov + Split QKV (3×768×768)</span>
+                <span class="step-node-tag">Nivel 2</span>
+              </div>
+              <div class="step-node-desc"><code>qkv.weight</code> [2304, 768] se vista como <code>(3, 768, 768)</code> antes de ortogonalizar; <code>proj/up/down</code> van directas.</div>
+            </div>
+            <div class="step-node c2">
+              <div class="step-node-top">
+                <span class="step-node-name">A3. Ortogonalización Polar Express (T=5 o 6)</span>
+                <span class="step-node-tag">Nivel 2</span>
+              </div>
+              <div class="step-node-desc">Polinomios Remez minimax por iteración en BF16 → error de valores singulares cae de 53% (NS5) a 15% / 0.5%.</div>
+            </div>
+            <div class="step-node c1">
+              <div class="step-node-top">
+                <span class="step-node-name">A4. NorMuon: 2.º momento en eje largo + Norma</span>
+                <span class="step-node-tag">Nivel 1+</span>
+              </div>
+              <div class="step-node-desc">Normaliza neuronas del eje <code>max(m, n)</code> con <code>β₂=0.95</code> y restaura <code>‖O_t‖_F</code> + factor de aspecto.</div>
+            </div>
+            <div class="step-node ok">
+              <div class="step-node-top">
+                <span class="step-node-name">A5. Cautious Weight Decay + QK-Clip post-step</span>
+                <span class="step-node-tag">Nivel 2–3</span>
+              </div>
+              <div class="step-node-desc">Aplica WD solo donde <code>u_t ⊙ W_t ≥ 0</code>. Si saltó la alerta de atención, reescala <code>W_Q, W_K</code> (y sus biases).</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grupo B: Embeddings + 1D -->
+        <div class="pipe-card">
+          <div class="pipe-head">
+            <span class="pipe-title">Grupo B · emb + 1D</span>
+            <span class="pill pill-c4">13,0 % params (12,7 M)</span>
+          </div>
+          <div class="step-chain">
+            <div class="step-node c4">
+              <div class="step-node-top">
+                <span class="step-node-name">B1. Clipping propio (1.0)</span>
+                <span class="step-node-tag">Nivel 2</span>
+              </div>
+              <div class="step-node-desc">Aísla picos de gradiente de <code>emb.weight</code> (16384×768 tied con <code>lm_head</code>).</div>
+            </div>
+            <div class="step-node c4">
+              <div class="step-node-top">
+                <span class="step-node-name">B2. AdamW (o C-AdamW)</span>
+                <span class="step-node-tag">Nivel 1–3</span>
+              </div>
+              <div class="step-node-desc"><code>betas=(0.8, 0.95)</code> para adaptarse rápido en 3.906 pasos; LR propio escalado por el scheduler.</div>
+            </div>
+            <div class="step-node warn">
+              <div class="step-node-top">
+                <span class="step-node-name">B3. Weight Decay = 0.0</span>
+                <span class="step-node-tag">Nivel 2</span>
+              </div>
+              <div class="step-node-desc">Evita encoger embeddings de tokens poco frecuentes (catalán, gallego, euskera).</div>
+            </div>
+            <div class="step-node ok">
+              <div class="step-node-top">
+                <span class="step-node-name">B4. Scheduler LR × base_lr</span>
+                <span class="step-node-tag">Nivel 5</span>
+              </div>
+              <div class="step-node-desc">Multiplica cada grupo por <code>mult(step)</code> (Cosine→0 o WSD 1-sqrt) sin pisar LRs relativos.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: REGULARIZACION MATRICIAL -->
+  <div id="tab-reg" class="view-panel">
+    <div class="section-label">Opciones de innovación en regularización matricial (100% compatibles con GPTNeoX)</div>
+    <div class="pipe-card">
+      <table class="reg-table">
+        <thead>
+          <tr>
+            <th>Técnica</th>
+            <th>Dónde actúa</th>
+            <th>Veredicto EXP-02</th>
+            <th>Por qué funciona (o no) en 97,6M / 500M tok</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Cautious WD (CWD)</strong><br/><span class="mono">arXiv:2510.12402</span></td>
+            <td>Paso de WD en 2D</td>
+            <td><span class="pill pill-ok">Tier 1 · Incluir</span></td>
+            <td>Solo aplica WD si <code>u·w ≥ 0</code>. Preserva la ortogonalidad de Polar Express (a diferencia de C-Muon) con 0% overhead.</td>
+          </tr>
+          <tr>
+            <td><strong>Split QKV + Escala RMS</strong><br/><span class="mono">Moonlight 2502.16982</span></td>
+            <td>Forma de <code>qkv</code> + paso</td>
+            <td><span class="pill pill-ok">Tier 1 · Incluir</span></td>
+            <td>Desacopla los espectros de Q, K y V y corrige el factor espurio <code>√3</code> sobre <code>qkv [2304, 768]</code> sin cambiar <code>model.py</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>WD=0 en emb + Clip sep.</strong><br/><span class="mono">2305.17212 / 2505.13738</span></td>
+            <td>Grupo B + grad clip</td>
+            <td><span class="pill pill-ok">Tier 1 · Incluir</span></td>
+            <td>Deja de encoger tokens raros (CA/GL/EU) y evita que el gradiente de <code>emb</code> recorte las matrices ocultas.</td>
+          </tr>
+          <tr>
+            <td><strong>QK-Clip (MuonClip)</strong><br/><span class="mono">Kimi K2 · 2507.20534</span></td>
+            <td>Hook + reescala Q/K</td>
+            <td><span class="pill pill-c2">Tier 2 · Seguro</span></td>
+            <td>Reescala <code>W_Q, W_K</code> (y biases) solo si los logits de atención pasan <code>τ</code>. Clave porque el baseline <strong>no tiene QK-Norm</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>Z-loss en logits</strong><br/><span class="mono">PaLM · Chameleon</span></td>
+            <td>Pérdida auxiliar</td>
+            <td><span class="pill pill-c2">Tier 2 · Seguro</span></td>
+            <td>2 líneas (<code>c_z ≈ 1e-4</code>) sobre <code>logits.float()</code>. Evita deriva de la partición softmax cuando subimos LR.</td>
+          </tr>
+          <tr>
+            <td><strong>MARS-NorMuon (approx)</strong><br/><span class="mono">2510.21800 + 2510.05491</span></td>
+            <td>Pre-Polar Express</td>
+            <td><span class="pill pill-c3">Tier 2 · Innovación</span></td>
+            <td>Reduce varianza de gradiente <em>antes</em> de ortogonalizar; compone limpio con NorMuon con 0 FLOPs extra de modelo.</td>
+          </tr>
+          <tr>
+            <td><strong>Spectral Sphere / Clip</strong><br/><span class="mono">arXiv:2601.08393</span></td>
+            <td>Proyección <code>‖W‖₂</code></td>
+            <td><span class="pill pill-warn">Tier 3 · Solo si deriva</span></td>
+            <td>SSO añade 10–25% de overhead (5–7 bisecciones NS); en 3.906 pasos basta 1 <em>power-iter</em> si hubiera explosión tardía.</td>
+          </tr>
+          <tr>
+            <td><strong>SRIP / Parseval / Stiefel / GC</strong></td>
+            <td>Restricción dura en W</td>
+            <td><span class="pill">Descartar</span></td>
+            <td>En régimen sub-Chinchilla (5,1 TPP) frenan la capacidad inicial, son redundantes con Muon o rompen la init <code>0.02/√24</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+  function showTab(name, btn) {
+    document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+</script>
+</body>
+</html>
