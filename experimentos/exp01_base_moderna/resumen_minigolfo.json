@@ -1,0 +1,27 @@
+{
+ "experimento": "exp01_base_moderna",
+ "arquitectura": "Qwen3ForCausalLM (RMSNorm + GQA 12/4 + QK-Norm + RoPE + SwiGLU)",
+ "modelo": {
+  "layers": 12,
+  "width": 768,
+  "heads": 12,
+  "kv_heads": 4,
+  "mlp": 2368,
+  "eps": 1e-06
+ },
+ "etapa": "minigolfo",
+ "parcial": false,
+ "semilla": 101,
+ "parametros": 96948480,
+ "tokens": 499968000,
+ "flops_6nd": 290826825891840000,
+ "gpus": 1,
+ "gpu": "NVIDIA L4",
+ "segundos": 12538,
+ "horas_gpu": 3.48,
+ "tokens_por_s": 39876,
+ "vram_max_gb": 10.47,
+ "dataset": "rubenfb23/parametro-golfo-train",
+ "revision": "afaac338583a34e7437504a26f2bfb12f7424285",
+ "torch": "2.14.1+cu130"
+}
