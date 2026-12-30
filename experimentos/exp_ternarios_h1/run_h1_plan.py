@@ -65,9 +65,18 @@ def run_experiment(
 
         if backup_dir is not None:
             backup_dir.mkdir(parents=True, exist_ok=True)
-            bundle = pathlib.Path(f"/content/resultados_h1_{variante}.tar.gz")
-            if bundle.exists():
+            bundle = repo_dir / "resultados" / "exp_ternarios_h1" / "bundles" / f"resultados_h1_{variante}.tar.gz"
+            if bundle.exists() and bundle.resolve() != (backup_dir / bundle.name).resolve():
                 shutil.copy2(bundle, backup_dir / bundle.name)
+
+        # Limpia pesos pesados de ablaciones parciales ya evaluadas (conserva JSON/logs/evals)
+        if pasos is not None and bpb_file.exists():
+            res_pt = out_dir / "resume.pt"
+            if res_pt.exists():
+                res_pt.unlink()
+            for ck_dir in out_dir.glob("ck_p*"):
+                if ck_dir.is_dir():
+                    shutil.rmtree(ck_dir, ignore_errors=True)
 
     bpb_data = json.loads(bpb_file.read_text(encoding="utf-8"))
     resumen = json.loads(resumen_file.read_text(encoding="utf-8"))
@@ -162,8 +171,8 @@ def main() -> None:
         # ETAPA 2: Ablación de optimizadores (AdamW vs SOAP Full vs NorMuon++)
         # =====================================================================
         e2_lr_steps = 400
-        soap_lrs = (("lr1e3", "1e-3"), ("lr2e3", "2e-3"), ("lr4e3", "4e-3")) if args.modo == "completo" else (("lr2e3", "2e-3"), ("lr4e3", "4e-3"))
-        muon_lrs = (("lr1e2", "1e-2"), ("lr2e2", "2e-2")) if args.modo == "completo" else (("lr2e2", "2e-2"),)
+        soap_lrs = (("lr1e3", "1e-3"), ("lr2e3", "2e-3"), ("lr4e3", "4e-3"))
+        muon_lrs = (("lr1e2", "1e-2"), ("lr2e2", "2e-2"))
 
         e2_soap_runs = []
         for tag, lr in soap_lrs:

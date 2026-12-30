@@ -115,7 +115,9 @@ def main() -> None:
                 flush=True,
             )
 
-    bundle = f"/content/resultados_h1_{args.variante}.tar.gz"
+    bundles_dir = repo / "resultados" / "exp_ternarios_h1" / "bundles"
+    bundles_dir.mkdir(parents=True, exist_ok=True)
+    bundle = bundles_dir / f"resultados_h1_{args.variante}.tar.gz"
     files_to_tar = [
         f"resultados/exp_ternarios_h1/minigolfo/{args.variante}/resumen.json",
         f"resultados/exp_ternarios_h1/minigolfo/{args.variante}/config.json",
@@ -124,7 +126,7 @@ def main() -> None:
     if (out_dir / "bpb_report.json").exists():
         files_to_tar.append(f"resultados/exp_ternarios_h1/minigolfo/{args.variante}/bpb_report.json")
         files_to_tar.append(f"resultados/exp_ternarios_h1/evals/{args.variante}")
-    run(f"tar -czf {bundle} -C {repo} " + " ".join(files_to_tar), cwd="/content")
+    run(f"tar -czf {bundle} -C {repo} " + " ".join(files_to_tar), cwd=str(repo))
     print(f"BUNDLE_READY: {bundle}", flush=True)
 
 
